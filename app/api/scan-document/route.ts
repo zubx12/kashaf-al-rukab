@@ -62,7 +62,7 @@ const aiClients = new Map<string, InstanceType<typeof GoogleGenAI>>()
 for (const key of API_KEYS) {
   aiClients.set(key, new GoogleGenAI({
     apiKey: key,
-    httpOptions: { timeout: 30_000, retryOptions: { attempts: 1 } },
+    httpOptions: { timeout: 30_000, retryOptions: { attempts: 3, httpStatusCodes: [500, 502, 503, 504] } },
   }))
 }
 
@@ -71,7 +71,7 @@ function getAiClient(apiKey: string): InstanceType<typeof GoogleGenAI> {
   if (!client) {
     client = new GoogleGenAI({
       apiKey,
-      httpOptions: { timeout: 30_000, retryOptions: { attempts: 1 } },
+      httpOptions: { timeout: 30_000, retryOptions: { attempts: 3, httpStatusCodes: [500, 502, 503, 504] } },
     })
     aiClients.set(apiKey, client)
   }
