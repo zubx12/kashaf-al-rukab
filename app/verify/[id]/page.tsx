@@ -42,11 +42,18 @@ export default async function TripVerifyPage({ params }: { params: Promise<{ id:
   if (!tripResult.data) notFound()
   const trip = tripResult.data as any
 
-  const { data: tripPassengers } = await admin
+  // Use an explicit FK hint so PostgREST resolves the join unambiguously.
+  // Without the hint, if the FK column is named anything other than "passengers"
+  // the join silently returns null for every row, producing an empty passenger list.
+  const { data: tripPassengers, error: passengersError } = await admin
     .from('trip_passengers')
-    .select('seq_number, passengers(full_name, nationality)')
+    .select('seq_number, passengers!trip_passengers_passenger_id_fkey(full_name, nationality)')
     .eq('trip_id', id)
     .order('seq_number', { ascending: true })
+
+  if (passengersError) {
+    console.error('[verify] trip_passengers query error:', passengersError.message)
+  }
 
   const passengers = (tripPassengers || []).map((tp: any) => tp.passengers).filter(Boolean)
 

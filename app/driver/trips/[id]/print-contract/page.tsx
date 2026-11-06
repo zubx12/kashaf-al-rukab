@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation'
 import PrintButton from '@/app/driver/trips/[id]/print/print-button'
 import { getCompanySettings } from '@/lib/company-settings'
 import { getDriverPhotoUrl } from '@/lib/storage-url'
+import { generateQRSvg, getVerifyUrl } from '@/lib/qr'
 
 const LEGAL_CLAUSE = `تم ابرام هذا العقد بين المتعاقدين بناء على المادة (39) التاسعة والثلاثون من اللائحة المنظمة لنشاط النقل المتخصص وتأجير وتوجيه الحافلات وبناء على الفقرة (1) من المادة (39) والتي تنص على أن يجب على الناقل ابرام عقد نقل مع الأطراف المحددين في المادة (40) قبل تنفيذ عمليات النقل على الطرق البرية وبما لا يخالف أحكام هذه اللائحة ووفقاً للآلية التي تحددها هيئة النقل`
 const CANCELLATION_POLICY = `في حال الغاء التعاقد لاي سبب شخصي او اسباب اخرى تتعلق في الحجوزات او الانظمه تكون سياسة الالغاء والاستبدال حسب نظام وزارة التجارة السعودي في حالة الحجز وتم الالغاء قبل موعد الرحلة باكثر من 24 ساعة يتم استرداد المبلغ كامل. في حالة طلب الطرف الثاني الحجز من خلال الموقع الالكتروني للمؤسسه يعتبر هذا الحجز وموافقته على الشروط والاحكام بالموقع الالكتروني هو موافقة على هذا العقد لتنفيذ عملية النقل المتفق عليها مع الطرف الأول بواسطة حافلات المؤسسة المرخصة والمتوافقة مع الاشتراطات المقررة من هيئة النقل.`
@@ -31,9 +32,9 @@ export default async function PrintContractDocument({ params }: { params: Promis
   const dateObj = new Date(trip.trip_date)
   const formattedDate = dateObj.toLocaleDateString('en-GB').replace(/\//g, '-')
 
-  const APP_URL = process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'
-  const verifyUrl = `${APP_URL}/verify-contract/${trip.id}`
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&data=${encodeURIComponent(verifyUrl)}&color=000000&bgcolor=FFFFFF&margin=4`
+  // Generate QR code server-side pointing to the correct public verify route.
+  // Uses getVerifyUrl() which resolves NEXT_PUBLIC_APP_URL → VERCEL_URL → localhost.
+  const qrSvg = await generateQRSvg(getVerifyUrl(id))
 
   // For this preview, we use generic placeholder names if booking data is not fully linked
   const partyTwoName = 'ZUBAIR'
@@ -89,9 +90,12 @@ export default async function PrintContractDocument({ params }: { params: Promis
                 <p className="text-[10px] font-bold text-[#7d333b] uppercase text-center mt-0.5">صورة السائق</p>
               </div>
               <div className="flex flex-col items-center gap-1.5 flex-shrink-0">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={qrCodeUrl} alt="Barcode" width={80} height={80} style={{ border: '2px solid #14213D', borderRadius: '4px' }} />
-                <p className="text-[10px] font-bold text-[#7d333b] uppercase text-center">الباركود</p>
+                {/* Inline SVG QR — no external request, works in print */}
+                <div
+                  style={{ width: 80, height: 80, border: '2px solid #14213D', borderRadius: '4px', overflow: 'hidden', background: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                  dangerouslySetInnerHTML={{ __html: qrSvg }}
+                />
+                <p className="text-[10px] font-bold text-[#7d333b] uppercase text-center">امسح للتحقق</p>
               </div>
             </div>
           </div>
