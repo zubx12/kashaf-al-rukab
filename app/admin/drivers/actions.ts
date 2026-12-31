@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { extractStoragePath, MAX_IMAGE_UPLOAD_BYTES } from '@/lib/storage-url'
+import { requireAdmin } from '@/lib/utils/auth'
 
 // ─── Shared Types ────────────────────────────────────────────────────────────
 
@@ -19,6 +20,7 @@ export async function createDriver(
   prevState: CreateDriverState,
   formData: FormData
 ): Promise<CreateDriverState> {
+  await requireAdmin()
   const adminClient = createAdminClient()
 
   const password                 = formData.get('password') as string
@@ -201,6 +203,7 @@ export async function createDriver(
 // ─── updateDriver ─────────────────────────────────────────────────────────────
 
 export async function updateDriver(formData: FormData) {
+  await requireAdmin()
   const adminClient = createAdminClient()
 
   const id               = formData.get('id') as string
@@ -280,6 +283,7 @@ export async function updateDriver(formData: FormData) {
 export async function deleteDriver(
   id: string
 ): Promise<ActionError | ActionSuccess> {
+  await requireAdmin()
   const adminClient = createAdminClient()
 
   // 1. Fetch auth_user_id + name for the Supabase Auth deletion

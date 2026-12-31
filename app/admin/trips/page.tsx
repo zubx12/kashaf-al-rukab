@@ -4,6 +4,7 @@ import { PageLayout } from '@/components/layout/page-layout'
 import { PrimaryButton } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { deleteAdminTrip, duplicateTrip } from './actions'
+import { requireAdmin } from '@/lib/utils/auth'
 
 const STATUS_COLORS: Record<string, string> = {
   scheduled: 'bg-blue-100 text-blue-700',
@@ -16,6 +17,7 @@ export default async function AdminTripsPage({
 }: {
   searchParams: Promise<{ driver?: string; status?: string; date?: string; q?: string }>
 }) {
+  await requireAdmin()
   const params = await searchParams
   const supabase = await createClient()
 

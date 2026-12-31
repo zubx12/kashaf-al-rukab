@@ -36,6 +36,14 @@ export default async function StandaloneInspectionPrint({
   const supabase = await createClient()
   const admin = createAdminClient()
 
+  // Row Level Security: drivers see only their own inspections, admins see all
+  const { data: allowed } = await supabase
+    .from('vehicle_inspections')
+    .select('id')
+    .eq('id', inspectionId)
+    .maybeSingle()
+  if (!allowed) notFound()
+
   const { data: inspection } = await admin
     .from('vehicle_inspections')
     .select('*, drivers(full_name, nationality, card_number, mobile_number), vehicles(plate_number, vehicle_type, registration_number)')

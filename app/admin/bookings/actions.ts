@@ -3,8 +3,10 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export async function createBooking(formData: FormData) {
+  await requireAdmin()
   const supabase = await createClient()
   const client_id = formData.get('client_id') as string
 
@@ -21,6 +23,7 @@ export async function createBooking(formData: FormData) {
 }
 
 export async function saveContract(formData: FormData) {
+  await requireAdmin()
   const supabase = await createClient()
   const id = formData.get('id') as string | null
   const booking_id = formData.get('booking_id') as string

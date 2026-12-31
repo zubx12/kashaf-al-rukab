@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/storage-url'
+import { requireAdmin } from '@/lib/utils/auth'
 
 const ASSET_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'svg']
 
@@ -35,6 +36,7 @@ async function uploadCompanyAsset(
 }
 
 export async function saveCompanySettings(formData: FormData) {
+  await requireAdmin()
   const admin = createAdminClient()
 
   const name_ar = formData.get('name_ar') as string

@@ -4,8 +4,10 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export async function createAdminTrip(formData: FormData) {
+  await requireAdmin()
   const supabase = await createClient()
   const admin = createAdminClient()
 
@@ -70,6 +72,7 @@ export async function createAdminTrip(formData: FormData) {
 }
 
 export async function updateAdminTrip(formData: FormData) {
+  await requireAdmin()
   const supabase = await createClient()
   const id = formData.get('id') as string
   const status = formData.get('status') as 'scheduled' | 'completed' | 'cancelled'
@@ -102,6 +105,7 @@ export async function updateAdminTrip(formData: FormData) {
 }
 
 export async function deleteAdminTrip(formData: FormData) {
+  await requireAdmin()
   const supabase = await createClient()
   const id = formData.get('id') as string
   const { error } = await supabase.from('trips').delete().eq('id', id)
@@ -111,6 +115,7 @@ export async function deleteAdminTrip(formData: FormData) {
 }
 
 export async function duplicateTrip(formData: FormData) {
+  await requireAdmin()
   const supabase = await createClient()
   const admin = createAdminClient()
   const id = formData.get('id') as string

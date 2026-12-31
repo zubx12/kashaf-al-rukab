@@ -4,8 +4,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PrimaryButton } from '@/components/ui/button'
 import { saveCompanySettings } from './actions'
 import { CompressedImageInput } from '@/components/ui/compressed-image-input'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export default async function SettingsPage() {
+  await requireAdmin()
   const admin = createAdminClient()
   const { data: settings } = await admin
     .from('company_settings')

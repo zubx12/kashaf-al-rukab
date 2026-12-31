@@ -6,6 +6,7 @@ import { PrimaryButton } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { deleteVehicle } from './actions'
 import { SearchInput } from '@/components/admin/SearchInput'
+import { requireAdmin } from '@/lib/utils/auth'
 
 // Always render fresh — admin list pages must use service role to bypass RLS.
 export const dynamic = 'force-dynamic'
@@ -15,6 +16,7 @@ export default async function VehiclesPage({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>
 }) {
+  await requireAdmin()
   const supabase = createAdminClient()
   const resolvedParams = await searchParams
   const q = typeof resolvedParams.q === 'string' ? resolvedParams.q : ''

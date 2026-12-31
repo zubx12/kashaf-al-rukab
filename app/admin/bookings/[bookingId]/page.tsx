@@ -5,10 +5,12 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PrimaryButton, SecondaryButton } from '@/components/ui/button'
 import { saveContract } from '../actions'
 import Link from 'next/link'
+import { requireAdmin } from '@/lib/utils/auth'
 
 const DEFAULT_CANCELLATION = `في حال الغاء التعاقد لاي سبب شخصي او اسباب اخرى تتعلق في الحجوزات او الانظمه تكون سياسة الالغاء والاستبدال حسب نظام وزارة التجارة السعودي في حالة الحجز وتم الالغاء قبل موعد الرحلة باكثر من 24 ساعة يتم استرداد المبلغ كامل.`
 
 export default async function BookingDetailPage({ params }: { params: Promise<{ bookingId: string }> }) {
+  await requireAdmin()
   const { bookingId } = await params
   const supabase = await createClient()
 

@@ -5,8 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PrimaryButton, SecondaryButton } from '@/components/ui/button'
 import { saveVehicle } from '../actions'
 import Link from 'next/link'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export default async function VehicleFormPage({ params }: { params: Promise<{ vehicleId: string }> }) {
+  await requireAdmin()
   const { vehicleId } = await params
   const isNew = vehicleId === 'new'
   const supabase = await createClient()

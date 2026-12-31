@@ -37,7 +37,9 @@ export async function updateTripAction(payload: UpdatePayload) {
   const { tripId, trip, passengers } = payload
 
   // 1. Update trip details
-  const { error: tripError } = await supabase
+  // Row Level Security limits this to the driver's own trips (admins: any trip).
+  // No row back means the trip is not theirs, so stop before the admin client runs.
+  const { data: updatedTrip, error: tripError } = await supabase
     .from('trips')
     .update({
       pickup_location: trip.pickup_location,
@@ -46,11 +48,23 @@ export async function updateTripAction(payload: UpdatePayload) {
       trip_time: trip.trip_time,
     })
     .eq('id', tripId)
+    .select('id')
+    .maybeSingle()
 
   if (tripError) {
     console.error('[updateTripAction] trip update error:', tripError.message)
     return { success: false, error: tripError.message }
   }
+
+  if (!updatedTrip) return { success: false, error: 'Trip not found' }
+
+  // Existing passengers may only be edited through a trip they belong to
+  const { data: links, error: linksError } = await admin
+    .from('trip_passengers')
+    .select('passenger_id')
+    .eq('trip_id', tripId)
+  if (linksError) return { success: false, error: linksError.message }
+  const tripPassengerIds = new Set((links ?? []).map((l) => l.passenger_id))
 
   // 2. Process each passenger
   for (const p of passengers) {
@@ -90,6 +104,7 @@ export async function updateTripAction(payload: UpdatePayload) {
 
     } else {
       // UPDATE: existing passenger
+      if (!tripPassengerIds.has(p.id)) continue
       const { error: updateErr } = await admin
         .from('passengers')
         .update({

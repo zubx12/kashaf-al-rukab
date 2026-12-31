@@ -3,8 +3,10 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export async function saveVehicle(formData: FormData) {
+  await requireAdmin()
   const supabase = await createClient()
 
   const id = formData.get('id') as string | null
@@ -49,6 +51,7 @@ export async function saveVehicle(formData: FormData) {
 }
 
 export async function deleteVehicle(id: string) {
+  await requireAdmin()
   const supabase = await createClient()
   
   const { error } = await supabase

@@ -4,8 +4,10 @@ import { PrimaryButton } from '@/components/ui/button'
 import { Car, Users, UserSquare2, Navigation, DollarSign, Calendar, MessageSquare, ClipboardList } from 'lucide-react'
 import Link from 'next/link'
 import { createReminder, markReminderDone } from './actions'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export default async function DashboardPage() {
+  await requireAdmin()
   const supabase = await createClient()
 
   const today = new Date().toISOString().split('T')[0]

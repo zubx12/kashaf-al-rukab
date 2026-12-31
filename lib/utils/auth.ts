@@ -1,5 +1,7 @@
 import { cache } from 'react'
+import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { headers } from 'next/headers'
 
 /**
@@ -60,4 +62,28 @@ export const getAuthenticatedDriver = cache(async () => {
     driverId: driver.id,
     vehicleId: driver.vehicle_id,
   }
+})
+
+/**
+ * Allow only admins past this point. Call it FIRST in every admin page and
+ * every admin server action, before reading or changing any data.
+ *
+ * The role is read from the profiles table on the server, because getUser()
+ * does not include roles added by the access token hook. Any lookup failure
+ * stops the request instead of letting it through.
+ */
+export const requireAdmin = cache(async () => {
+  const user = await getAuthenticatedUser()
+  if (!user) redirect('/login')
+
+  const { data: profile, error } = await createAdminClient()
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .maybeSingle()
+
+  if (error) throw new Error('Could not verify admin access')
+  if (profile?.role !== 'admin') redirect('/driver/trips')
+
+  return user
 })

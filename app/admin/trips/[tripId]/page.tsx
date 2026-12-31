@@ -6,8 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PrimaryButton, SecondaryButton } from '@/components/ui/button'
 import { updateAdminTrip, deleteAdminTrip, duplicateTrip } from '../actions'
 import Link from 'next/link'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export default async function AdminTripDetailPage({ params }: { params: Promise<{ tripId: string }> }) {
+  await requireAdmin()
   const { tripId } = await params
   const supabase = await createClient()
   const admin = createAdminClient()

@@ -5,6 +5,7 @@ import { PageLayout } from '@/components/layout/page-layout'
 import { PrimaryButton } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { SearchInput } from '@/components/admin/SearchInput'
+import { requireAdmin } from '@/lib/utils/auth'
 
 // Always render fresh — never serve from Next.js Full Route Cache.
 // Admin list pages must bypass RLS entirely using the service role key.
@@ -18,6 +19,7 @@ export default async function DriversPage({
   // createAdminClient uses SUPABASE_SERVICE_ROLE_KEY — bypasses RLS completely.
   // Using the session-based anon client here caused RLS to intermittently fall
   // back to driver_read_self, returning only 1 driver when is_admin() failed.
+  await requireAdmin()
   const supabase = createAdminClient()
   const resolvedParams = await searchParams
   const q = typeof resolvedParams.q === 'string' ? resolvedParams.q : ''

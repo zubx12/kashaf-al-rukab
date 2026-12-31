@@ -1,12 +1,14 @@
 import { createClient } from '@/lib/supabase/server'
 import { PageLayout } from '@/components/layout/page-layout'
 import NewAdminTripForm from './trip-form'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export default async function NewAdminTripPage({
   searchParams,
 }: {
   searchParams: Promise<{ bookingId?: string }>
 }) {
+  await requireAdmin()
   const { bookingId } = await searchParams
   const supabase = await createClient()
 

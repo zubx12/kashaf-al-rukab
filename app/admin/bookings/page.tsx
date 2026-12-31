@@ -3,8 +3,10 @@ import { createClient } from '@/lib/supabase/server'
 import { PageLayout } from '@/components/layout/page-layout'
 import { PrimaryButton } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export default async function BookingsPage() {
+  await requireAdmin()
   const supabase = await createClient()
   const { data: bookings } = await supabase
     .from('bookings')

@@ -1,8 +1,10 @@
 ﻿import { createClient } from '@/lib/supabase/server'
 import { PageLayout } from '@/components/layout/page-layout'
 import NewDriverForm from './NewDriverForm'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export default async function NewDriverPage() {
+  await requireAdmin()
   const supabase = await createClient()
   const { data: vehicles } = await supabase
     .from('vehicles')

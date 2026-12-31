@@ -7,8 +7,10 @@ import { PrimaryButton, SecondaryButton } from '@/components/ui/button'
 import { updateDriver } from '../actions'
 import DeleteDriverButton from '@/components/admin/DeleteDriverButton'
 import EditDriverForm from './EditDriverForm'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export default async function EditDriverPage({ params }: { params: Promise<{ driverId: string }> }) {
+  await requireAdmin()
   const { driverId } = await params
   const supabase = await createClient()
   

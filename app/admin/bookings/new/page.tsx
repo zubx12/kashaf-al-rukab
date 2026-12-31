@@ -4,8 +4,10 @@ import { PrimaryButton, SecondaryButton } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { createBooking } from '../actions'
 import Link from 'next/link'
+import { requireAdmin } from '@/lib/utils/auth'
 
 export default async function NewBookingPage() {
+  await requireAdmin()
   const supabase = await createClient()
   const { data: clients } = await supabase.from('clients').select('id, name').order('name')
 
