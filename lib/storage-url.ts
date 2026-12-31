@@ -34,6 +34,22 @@ export function getDriverPhotoUrl(path: string | null | undefined): string | nul
   return getStorageUrl(path, 'secure_uploads')
 }
 
+export const MAX_IMAGE_UPLOAD_BYTES = 1 * 1024 * 1024 // 1 MB
+
+/**
+ * Extracts the bucket-relative object path from a Supabase public URL or relative path,
+ * stripping any cache-busting query string (e.g. `?t=123`).
+ */
+export function extractStoragePath(urlOrPath: string | null | undefined, bucket: string): string | null {
+  if (!urlOrPath) return null
+  const clean = urlOrPath.split('?')[0]
+  if (!clean.startsWith('http')) return clean
+  const marker = `/${bucket}/`
+  const idx = clean.indexOf(marker)
+  if (idx === -1) return null
+  return clean.slice(idx + marker.length) || null
+}
+
 /**
  * Convenience wrapper for the `company-assets` bucket (logo, stamp).
  */

@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { extractStoragePath, MAX_IMAGE_UPLOAD_BYTES } from '@/lib/storage-url'
 
 // ─── Shared Types ────────────────────────────────────────────────────────────
 
@@ -95,6 +96,11 @@ export async function createDriver(
   // 2. Upload Photo (if provided)
   let photo_url: string | null = null
   if (photo_file && photo_file.size > 0) {
+    if (photo_file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      await rollback()
+      return { error: 'Driver photo must be under 1 MB. Please crop or choose a smaller image.' }
+    }
+
     // Deterministic path: drivers/{auth_user_id}.jpeg
     // Using a fixed path per driver means:
     //   • Uploading a new photo auto-replaces the old one (upsert: true)
@@ -216,6 +222,10 @@ export async function updateDriver(formData: FormData) {
   let new_photo_url: string | undefined = undefined
 
   if (photo_file && photo_file.size > 0 && driver?.auth_user_id) {
+    if (photo_file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      throw new Error('Driver photo must be under 1 MB. Please crop or choose a smaller image.')
+    }
+
     // Deterministic path: drivers/{auth_user_id}.jpeg
     // upsert:true replaces the old photo automatically — no deletion step needed.
     const filePath = `drivers/${driver.auth_user_id}.jpeg`
@@ -223,17 +233,22 @@ export async function updateDriver(formData: FormData) {
     const { error: uploadError, data } = await adminClient.storage
       .from('secure_uploads')
       .upload(filePath, photo_file, {
-        contentType: 'image/jpeg',
+        contentType: photo_file.type || 'image/jpeg',
         upsert: true, // atomically replaces the previous photo at the same path
       })
 
     if (!uploadError && data) {
       const { data: publicUrlData } = adminClient.storage.from('secure_uploads').getPublicUrl(data.path)
-      new_photo_url = publicUrlData.publicUrl
+      new_photo_url = `${publicUrlData.publicUrl}?t=${Date.now()}`
+
+      const legacyPath = extractStoragePath(driver.photo_url, 'secure_uploads')
+      if (legacyPath && legacyPath !== filePath) {
+        await adminClient.storage.from('secure_uploads').remove([legacyPath])
+      }
     }
   }
 
-  const updatePayload: any = {
+  const updatePayload = {
     full_name,
     nationality,
     mobile_number,
@@ -241,10 +256,7 @@ export async function updateDriver(formData: FormData) {
     card_number,
     vehicle_id: vehicle_id || null,
     status,
-  }
-  
-  if (new_photo_url !== undefined) {
-    updatePayload.photo_url = new_photo_url
+    ...(new_photo_url !== undefined ? { photo_url: new_photo_url } : {}),
   }
 
   const { error } = await adminClient
@@ -281,13 +293,17 @@ export async function deleteDriver(
     return { error: 'Driver not found.' }
   }
 
-  // Delete the driver's photo from storage using the deterministic path.
-  // drivers/{auth_user_id}.jpeg — no URL parsing required.
-  if (driver.auth_user_id) {
+  // Delete the driver's photo from storage (deterministic path + any legacy random path).
+  const pathsToRemove = new Set<string>()
+  if (driver.auth_user_id) pathsToRemove.add(`drivers/${driver.auth_user_id}.jpeg`)
+  const legacyPath = extractStoragePath(driver.photo_url, 'secure_uploads')
+  if (legacyPath) pathsToRemove.add(legacyPath)
+
+  if (pathsToRemove.size > 0) {
     try {
       await adminClient.storage
         .from('secure_uploads')
-        .remove([`drivers/${driver.auth_user_id}.jpeg`])
+        .remove([...pathsToRemove])
     } catch (e) {
       console.error('Failed to delete photo on driver deletion:', e)
     }

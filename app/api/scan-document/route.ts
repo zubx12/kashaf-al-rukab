@@ -6,7 +6,6 @@ import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenAI } from '@google/genai'
 import { createHash } from 'crypto'
 import { createClient } from '@/lib/supabase/server'
-import { createAdminClient } from '@/lib/supabase/admin'
 import { createClient as createUntypedClient } from '@supabase/supabase-js'
 import {
   AI_MODEL,
@@ -20,7 +19,7 @@ import { looksLikeMrzPassportNumber, computeCheckDigit } from '@/lib/ai/mrzCheck
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const MAX_PASSENGERS = 50
-const MAX_BYTES = 5 * 1024 * 1024 // 5 MB server-side size guard
+const MAX_BYTES = 2 * 1024 * 1024 // 2 MB server-side size guard (compressed scans are ~60-180 KB)
 
 // ─── Multi-key rotation ───────────────────────────────────────────────────────
 // Supports TWO formats:
@@ -306,10 +305,10 @@ export async function POST(req: NextRequest) {
     }
     log('AUTH+PARSE')
 
-    // ── Server-side size guard (5 MB) ───────────────────────────────────────
+    // ── Server-side size guard (2 MB) ───────────────────────────────────────
     if (file.size > MAX_BYTES) {
       return NextResponse.json(
-        { error: 'Image too large. Maximum size is 5 MB — please resize before uploading.' },
+        { error: 'File too large. Maximum size is 2 MB — please resize or compress before uploading.' },
         { status: 413 }
       )
     }
@@ -350,20 +349,6 @@ export async function POST(req: NextRequest) {
       file.type === 'image/gif'  ? 'image/gif'  :
       'image/jpeg'
     )
-
-    // ── Store image in private Supabase Storage (fire-and-forget) ───────────
-    // Upload runs in the background — it does NOT delay the AI response.
-    const admin = createAdminClient()
-    const ext = mimeType === 'application/pdf' ? 'pdf' : mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg'
-    const storagePath = `scans/${user.id}/${Date.now()}.${ext}`
-
-    // Intentionally not awaited — storage is a backup, not in the hot path
-    admin.storage
-      .from('document-images')
-      .upload(storagePath, buffer, { contentType: mimeType, upsert: false })
-      .then(({ error }) => {
-        if (error) console.error('[scan-document] Storage upload error:', error.message)
-      })
 
     // ── Call Gemini via smart key rotation + model fallback ─────────────────────
     // 429 (rate limit) → try different key
@@ -572,7 +557,7 @@ export async function POST(req: NextRequest) {
     const result: ScanResult = {
       passengers: validPassengers,
       warnings,
-      document_image_url: storagePath,
+      document_image_url: null,
     }
 
     setL1(imageHash, result)

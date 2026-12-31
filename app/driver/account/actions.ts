@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getAuthenticatedUser } from '@/lib/utils/auth'
+import { extractStoragePath, MAX_IMAGE_UPLOAD_BYTES } from '@/lib/storage-url'
 import { revalidatePath } from 'next/cache'
 
 /**
@@ -37,43 +38,43 @@ export async function updateDriverProfileAction(formData: FormData) {
   let new_photo_url: string | undefined = undefined
 
   if (photo_file && photo_file.size > 0) {
-    const fileExt = photo_file.name.split('.').pop()
-    const fileName = `${user.id}-${Math.random()}.${fileExt}`
-    const filePath = `drivers/${fileName}`
+    if (photo_file.size > MAX_IMAGE_UPLOAD_BYTES) {
+      throw new Error('Photo must be under 1 MB. Please crop or choose a smaller image.')
+    }
+
+    // Deterministic path matches admin driver actions so updates overwrite in place
+    const filePath = `drivers/${user.id}.jpeg`
 
     const { error: uploadError, data } = await adminClient.storage
       .from('secure_uploads')
-      .upload(filePath, photo_file)
+      .upload(filePath, photo_file, {
+        contentType: photo_file.type || 'image/jpeg',
+        upsert: true,
+      })
 
     if (!uploadError && data) {
       const { data: publicUrlData } = adminClient.storage.from('secure_uploads').getPublicUrl(data.path)
-      new_photo_url = publicUrlData.publicUrl
+      new_photo_url = `${publicUrlData.publicUrl}?t=${Date.now()}`
 
-      // Delete the old photo if it exists
-      if (existingDriver?.photo_url) {
+      // Clean up any legacy random-named photo if one existed
+      const oldPath = extractStoragePath(existingDriver?.photo_url, 'secure_uploads')
+      if (oldPath && oldPath !== filePath) {
         try {
-          const urlParts = existingDriver.photo_url.split('/secure_uploads/')
-          if (urlParts.length === 2) {
-            const oldPath = urlParts[1]
-            await adminClient.storage.from('secure_uploads').remove([oldPath])
-          }
+          await adminClient.storage.from('secure_uploads').remove([oldPath])
         } catch (e) {
-          console.error('Failed to delete old photo:', e)
+          console.error('Failed to delete legacy photo:', e)
         }
       }
     }
   }
 
-  const updatePayload: any = { 
-    full_name, 
-    nationality, 
-    mobile_number, 
-    residence_number, 
-    card_number 
-  }
-  
-  if (new_photo_url !== undefined) {
-    updatePayload.photo_url = new_photo_url
+  const updatePayload = {
+    full_name,
+    nationality,
+    mobile_number,
+    residence_number,
+    card_number,
+    ...(new_photo_url !== undefined ? { photo_url: new_photo_url } : {}),
   }
 
   const { error } = await adminClient

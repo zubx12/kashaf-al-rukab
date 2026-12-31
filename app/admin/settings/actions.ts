@@ -3,6 +3,36 @@
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/storage-url'
+
+const ASSET_EXTENSIONS = ['png', 'jpg', 'jpeg', 'webp', 'svg']
+
+async function uploadCompanyAsset(
+  admin: ReturnType<typeof createAdminClient>,
+  prefix: 'logo' | 'stamp',
+  file: File,
+): Promise<string | undefined> {
+  if (file.size > MAX_IMAGE_UPLOAD_BYTES) {
+    throw new Error(`${prefix === 'logo' ? 'Logo' : 'Stamp'} must be under 1 MB.`)
+  }
+
+  const ext = (file.name.split('.').pop() || 'webp').toLowerCase()
+  const path = `${prefix}.${ext}`
+  const { error } = await admin.storage
+    .from('company-assets')
+    .upload(path, file, { upsert: true, contentType: file.type })
+
+  if (error) return undefined
+
+  // Clean up any stale file with a different extension (e.g. old logo.png when uploading logo.webp)
+  const stalePaths = ASSET_EXTENSIONS
+    .filter((e) => e !== ext)
+    .map((e) => `${prefix}.${e}`)
+  await admin.storage.from('company-assets').remove(stalePaths)
+
+  const { data: urlData } = admin.storage.from('company-assets').getPublicUrl(path)
+  return `${urlData.publicUrl}?t=${Date.now()}`
+}
 
 export async function saveCompanySettings(formData: FormData) {
   const admin = createAdminClient()
@@ -18,34 +48,12 @@ export async function saveCompanySettings(formData: FormData) {
   let logo_url: string | undefined = undefined
   let stamp_url: string | undefined = undefined
 
-  // Upload logo if provided
   if (logo_file && logo_file.size > 0) {
-    const ext = logo_file.name.split('.').pop()
-    const path = `logo.${ext}`
-    const { error } = await admin.storage
-      .from('company-assets')
-      .upload(path, logo_file, { upsert: true, contentType: logo_file.type })
-    if (!error) {
-      const { data: urlData } = admin.storage
-        .from('company-assets')
-        .getPublicUrl(path)
-      logo_url = `${urlData.publicUrl}?t=${Date.now()}`
-    }
+    logo_url = await uploadCompanyAsset(admin, 'logo', logo_file)
   }
 
-  // Upload stamp if provided
   if (stamp_file && stamp_file.size > 0) {
-    const ext = stamp_file.name.split('.').pop()
-    const path = `stamp.${ext}`
-    const { error } = await admin.storage
-      .from('company-assets')
-      .upload(path, stamp_file, { upsert: true, contentType: stamp_file.type })
-    if (!error) {
-      const { data: urlData } = admin.storage
-        .from('company-assets')
-        .getPublicUrl(path)
-      stamp_url = `${urlData.publicUrl}?t=${Date.now()}`
-    }
+    stamp_url = await uploadCompanyAsset(admin, 'stamp', stamp_file)
   }
 
   const payload: Record<string, unknown> = {

@@ -3,7 +3,7 @@ import { PageLayout } from '@/components/layout/page-layout'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { PrimaryButton } from '@/components/ui/button'
 import { saveCompanySettings } from './actions'
-import Image from 'next/image'
+import { CompressedImageInput } from '@/components/ui/compressed-image-input'
 
 export default async function SettingsPage() {
   const admin = createAdminClient()
@@ -128,13 +128,13 @@ export default async function SettingsPage() {
               )}
               <div className="space-y-2">
                 <label className="text-sm font-medium text-text-primary">Upload Logo (PNG or JPG)</label>
-                <input
+                <CompressedImageInput
                   name="logo_file"
-                  type="file"
                   accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                  maxPx={600}
                   className="w-full text-sm text-text-secondary file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white hover:file:bg-primary/90 cursor-pointer"
                 />
-                <p className="text-xs text-text-secondary">Recommended: PNG with transparent background, min 300×150px</p>
+                <p className="text-xs text-text-secondary">Recommended: PNG with transparent background, min 300×150px (auto-compressed under 1 MB)</p>
               </div>
             </CardContent>
           </Card>
@@ -162,13 +162,13 @@ export default async function SettingsPage() {
               )}
               <div className="space-y-2">
                 <label className="text-sm font-medium text-text-primary">Upload Stamp (PNG recommended)</label>
-                <input
+                <CompressedImageInput
                   name="stamp_file"
-                  type="file"
                   accept="image/png,image/jpeg,image/webp"
+                  maxPx={500}
                   className="w-full text-sm text-text-secondary file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-primary file:text-white hover:file:bg-primary/90 cursor-pointer"
                 />
-                <p className="text-xs text-text-secondary">Recommended: PNG with transparent background, circular shape, min 300×300px</p>
+                <p className="text-xs text-text-secondary">Recommended: PNG with transparent background, circular shape, min 300×300px (auto-compressed under 1 MB)</p>
               </div>
             </CardContent>
           </Card>

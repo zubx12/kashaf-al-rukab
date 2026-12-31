@@ -31,6 +31,8 @@ function isPdf(file: File): boolean {
 // WebP at 0.82: sharper text edges than JPEG at same file size, ~25 % smaller
 // payload → fewer tokens consumed and faster Gemini round-trip.
 const MAX_PX = 900
+const WEBP_QUALITY = 0.78
+const MAX_PDF_BYTES = 2 * 1024 * 1024 // 2 MB server cap
 
 async function resizeImage(file: File): Promise<File> {
   if (isPdf(file)) return file
@@ -42,11 +44,18 @@ async function resizeImage(file: File): Promise<File> {
     img.onload = () => {
       URL.revokeObjectURL(url)
       let { width, height } = img
+      const needsResize = width > MAX_PX || height > MAX_PX
 
-      if (width <= MAX_PX && height <= MAX_PX) { resolve(file); return }
+      // Already small WebP (<= 150 KB) needs no re-encoding
+      if (!needsResize && file.type === 'image/webp' && file.size <= 150 * 1024) {
+        resolve(file)
+        return
+      }
 
-      if (width > height) { height = Math.round((height * MAX_PX) / width); width = MAX_PX }
-      else                { width  = Math.round((width  * MAX_PX) / height); height = MAX_PX }
+      if (needsResize) {
+        if (width > height) { height = Math.round((height * MAX_PX) / width); width = MAX_PX }
+        else                { width  = Math.round((width  * MAX_PX) / height); height = MAX_PX }
+      }
 
       const canvas = document.createElement('canvas')
       canvas.width  = width
@@ -55,10 +64,15 @@ async function resizeImage(file: File): Promise<File> {
       if (!ctx) { resolve(file); return }
       ctx.drawImage(img, 0, 0, width, height)
       canvas.toBlob(
-        (blob) => resolve(blob
-          ? new File([blob], file.name || 'document.webp', { type: 'image/webp' })
-          : file),
-        'image/webp', 0.82
+        (blob) => {
+          if (!blob) { resolve(file); return }
+          // Keep original only when dimensions didn't change and original was already smaller
+          if (!needsResize && blob.size >= file.size) { resolve(file); return }
+          const baseName = file.name.replace(/\.[^.]+$/, '') || 'document'
+          resolve(new File([blob], `${baseName}.webp`, { type: 'image/webp' }))
+        },
+        'image/webp',
+        WEBP_QUALITY
       )
     }
 
@@ -454,6 +468,13 @@ export function DocumentScannerUpload({ onBatchScanSuccess }: Props) {
 
     setStagingError(null)
 
+    const oversizedPdf = imageFiles.find(f => isPdf(f) && f.size > MAX_PDF_BYTES)
+    if (oversizedPdf) {
+      setStagingError(`"${oversizedPdf.name}" exceeds the 2 MB PDF limit. Please compress or export it as an image.`)
+    }
+    const validSizeFiles = imageFiles.filter(f => !(isPdf(f) && f.size > MAX_PDF_BYTES))
+    if (validSizeFiles.length === 0) return
+
     // ── Dedup: reject files whose fingerprint already exists in staging ──────
     // Handles the common case of pasting the same image twice. For clipboard
     // images the fingerprint is size+type (lastModified is always "now").
@@ -463,7 +484,7 @@ export function DocumentScannerUpload({ onBatchScanSuccess }: Props) {
     const seenInBatch    = new Set<string>()
     const unique: File[] = []
     let dupCount = 0
-    for (const f of imageFiles) {
+    for (const f of validSizeFiles) {
       const fp = fileFingerprint(f)
       if (existingPrints.has(fp) || seenInBatch.has(fp)) {
         dupCount++
@@ -667,7 +688,7 @@ export function DocumentScannerUpload({ onBatchScanSuccess }: Props) {
                 <kbd className="px-1 py-0.5 bg-border rounded font-mono text-xs">Ctrl+V</kbd>
               </span>
             </div>
-            <p className="text-[11px] text-text-secondary/60">Supports JPG, PNG, WEBP, PDF</p>
+            <p className="text-[11px] text-text-secondary/60">Supports JPG, PNG, WEBP, PDF (max 2 MB)</p>
           </div>
         )}
 

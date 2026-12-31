@@ -68,13 +68,11 @@ export function ImageCropper({ onCropComplete, currentImage, aspectRatio = 3 / 4
       const scaleX = imgRef.current.naturalWidth / imgRef.current.width
       const scaleY = imgRef.current.naturalHeight / imgRef.current.height
 
-      // ── Performance cap ─────────────────────────────────────────────────────
-      // Cap output at 800×1067px (3:4 portrait at ~200 DPI for the 75×100px
-      // PDF box). Without a cap, a 4K source photo at devicePixelRatio=2 could
-      // produce an 8000×10666px canvas → 3–8 MB JPEG taking 5–15s to upload.
-      // At 800×1067px the file is 80–200 KB and prints sharply at all PDF sizes.
-      const MAX_WIDTH  = 800
-      const MAX_HEIGHT = 1067
+      // ── Performance & storage cap ──────────────────────────────────────────
+      // Cap output at 450×600px (3:4 portrait, >4× the 75×100px PDF box).
+      // Keeps driver photos around ~25–45 KB while printing crisply.
+      const MAX_WIDTH  = 450
+      const MAX_HEIGHT = 600
       const naturalW   = completedCrop.width  * scaleX
       const naturalH   = completedCrop.height * scaleY
       const scale      = Math.min(1, MAX_WIDTH / naturalW, MAX_HEIGHT / naturalH)
@@ -104,7 +102,7 @@ export function ImageCropper({ onCropComplete, currentImage, aspectRatio = 3 / 4
         outH
       )
 
-      // Quality 0.82 = ~30-40% smaller than 0.95 with no visible difference
+      // Quality 0.75 reduces size significantly with no visible difference
       // at the 75×100px render size used in PDF print headers.
       canvas.toBlob((blob) => {
         if (!blob) {
@@ -122,7 +120,7 @@ export function ImageCropper({ onCropComplete, currentImage, aspectRatio = 3 / 4
         // Close modal
         setIsModalOpen(false)
         setIsProcessing(false)
-      }, 'image/jpeg', 0.82)
+      }, 'image/jpeg', 0.75)
     } catch (e) {
       console.error('Failed to crop image', e)
       setIsProcessing(false)
