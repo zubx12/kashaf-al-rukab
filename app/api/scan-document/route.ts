@@ -6,6 +6,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { GoogleGenAI } from '@google/genai'
 import { createHash } from 'crypto'
 import { createClient } from '@/lib/supabase/server'
+import { isSuspendedDriver } from '@/lib/utils/auth'
 import { createClient as createUntypedClient } from '@supabase/supabase-js'
 import {
   AI_MODEL,
@@ -298,6 +299,9 @@ export async function POST(req: NextRequest) {
     ])
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (await isSuspendedDriver(user.id)) {
+      return NextResponse.json({ error: 'This account is suspended. Contact the office.' }, { status: 403 })
     }
     const file = formData.get('file') as File | null
     if (!file) {

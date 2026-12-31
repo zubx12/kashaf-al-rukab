@@ -1,12 +1,19 @@
 'use client'
 
-import { useActionState } from 'react'
+import { use, useActionState } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { PrimaryButton } from '@/components/ui/button'
 import { login } from './actions'
 
-export default function LoginPage() {
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ suspended?: string }>
+}) {
+  const { suspended } = use(searchParams)
   const [state, formAction, isPending] = useActionState(login, null)
+
+  const error = state?.error ?? (suspended ? 'هذا الحساب موقوف. تواصل مع الإدارة.' : null)
 
   return (
     <main className="min-h-screen flex flex-col items-center justify-center bg-background p-4 text-text-primary">
@@ -45,9 +52,9 @@ export default function LoginPage() {
                   className="w-full px-3 py-2 border border-border rounded-md bg-surface text-text-primary focus:outline-none focus:ring-2 focus:ring-primary/50"
                 />
               </div>
-              {state?.error && (
+              {error && (
                 <div className="p-3 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md">
-                  {state.error}
+                  {error}
                 </div>
               )}
               <PrimaryButton type="submit" className="w-full mt-2" disabled={isPending}>

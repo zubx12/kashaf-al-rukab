@@ -20,15 +20,18 @@ export default async function DriverTripsPage() {
 
   const driver = { id: driverAuth.driverId }
 
-  // Only show trips from the last 4 days (older ones are auto-deleted by pg_cron)
-  const fourDaysAgo = new Date(Date.now() - 4 * 24 * 60 * 60 * 1000).toISOString()
+  // Same rule as the nightly cleanup: keep a trip until 4 days after its trip date
+  // (Saudi time, UTC+3), and for at least 4 days after it was entered.
+  const DAY_MS = 24 * 60 * 60 * 1000
+  const createdSince = new Date(Date.now() - 4 * DAY_MS).toISOString()
+  const tripDateSince = new Date(Date.now() + 3 * 60 * 60 * 1000 - 4 * DAY_MS).toISOString().split('T')[0]
 
   // 3. Fetch trips (with driver + vehicle — these joins work fine)
   const { data: trips } = await supabase
     .from('trips')
     .select(`*, drivers(full_name), vehicles(vehicle_type)`)
     .eq('driver_id', driver.id)
-    .gte('created_at', fourDaysAgo)
+    .or(`trip_date.gte.${tripDateSince},created_at.gte."${createdSince}"`)
     .order('created_at', { ascending: false })
 
   // 4. TWO-STEP: Fetch all passengers for these trips separately (avoids nested RLS bug)

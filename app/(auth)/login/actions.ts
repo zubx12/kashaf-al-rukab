@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { isSuspendedDriver } from '@/lib/utils/auth'
 import { logPerf, startTimer } from '@/lib/utils/perf-logger'
 
 type LoginState = { error: string } | null
@@ -56,6 +57,13 @@ export async function login(prevState: LoginState, formData: FormData): Promise<
         ? 'كلمة المرور غير صحيحة.'
         : error.message
     return { error: msg }
+  }
+
+  // Checked only after the password is correct, so strangers cannot learn
+  // which accounts are suspended.
+  if (await isSuspendedDriver(authData.user.id)) {
+    await supabase.auth.signOut({ scope: 'local' })
+    return { error: 'هذا الحساب موقوف. تواصل مع الإدارة.' }
   }
 
   // The hook injects user_role into JWT claims, not the user DB record.

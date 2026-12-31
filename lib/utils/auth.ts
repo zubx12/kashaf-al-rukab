@@ -4,6 +4,18 @@ import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { headers } from 'next/headers'
 
+/** True when this login belongs to a driver an admin has suspended. */
+export const isSuspendedDriver = cache(async (userId: string): Promise<boolean> => {
+  const { data, error } = await createAdminClient()
+    .from('drivers')
+    .select('status')
+    .eq('auth_user_id', userId)
+    .maybeSingle()
+
+  if (error) throw new Error('Could not verify driver status')
+  return data?.status === 'suspended'
+})
+
 /**
  * Get the authenticated user, deduplicated per request via React cache().
  * 
@@ -11,12 +23,15 @@ import { headers } from 'next/headers'
  * function will only trigger ONE actual getUser() call to Supabase Auth.
  * Subsequent calls return the cached result.
  * 
+ * Suspended drivers are signed out and sent to the login page.
+ *
  * This works in Server Components, Server Actions, and Route Handlers.
  */
 export const getAuthenticatedUser = cache(async () => {
   const supabase = await createClient()
   const { data: { user }, error } = await supabase.auth.getUser()
   if (error || !user) return null
+  if (await isSuspendedDriver(user.id)) redirect('/api/auth/suspended')
   return user
 })
 
